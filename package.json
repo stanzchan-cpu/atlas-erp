@@ -6,12 +6,18 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:up": "docker start atlas-erp-postgres || docker run -d --name atlas-erp-postgres -e POSTGRES_DB=atlas_erp -e POSTGRES_USER=atlas -e POSTGRES_PASSWORD=atlas_dev -p 5432:5432 -v atlas_erp_postgres:/var/lib/postgresql/data postgres:16-alpine",
+    "db:migrate": "prisma migrate dev",
+    "db:generate": "prisma generate"
   },
   "dependencies": {
+    "@prisma/client": "^6.19.0",
     "next": "16.5.3",
+    "prisma": "^6.19.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
