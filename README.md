@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Atlas ERP
 
-## Getting Started
+Atlas ERP is being built as a multi-company manufacturing ERP for CNC machining, sheet-metal fabrication, automation, and machine assembly.
 
-First, run the development server:
+## Development
+
+Requirements: Node.js 20+, Docker, and Docker Compose.
 
 ```bash
+npm ci
+cp .env.example .env
+npm run db:up
+npm run db:migrate
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). The migration creates a starter company, a main site, and the Sales, Planning, Purchasing, Production, Logistics & Warehouse, Engineering, Finance, and Quality departments. Set up real users and credentials before exposing any deployment.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Manufacturing foundation
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The PostgreSQL/Prisma schema now includes:
 
-## Learn More
+- Multiple companies and sites, with company-level customer, vendor, and product catalogs.
+- Department, role, permission, and per-user company/site/department assignment records; permission actions include view, create, edit, delete, approve, and master-data management.
+- Admin-configurable approval policies with ordered steps, approver roles, and amount bands.
+- Product planning strategies for make-to-stock, make-to-order, and engineer-to-order.
+- Sales quotes and orders, product BOM revisions, routings, work centers and work orders.
+- Site-level inventory balances and movements, purchase orders, shipments, sales invoices, tax codes, accounts, and journal entries.
+- Malaysian defaults (MY country code and MYR base currency); tax codes remain company-configurable rather than hardcoding rates.
 
-To learn more about Next.js, take a look at the following resources:
+## Current status
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The dashboard and module pages are still a UI preview using sample data. They do not yet read or write these database records, authenticate users, enforce permissions, execute approval workflows, or post finance/inventory transactions. Do not use the preview for production records. The next implementation step is the secure sign-in and administrator setup flow, followed by database-backed master data and sales-to-production workflows.

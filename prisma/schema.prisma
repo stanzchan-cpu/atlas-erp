@@ -7,38 +7,305 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Customer {
+model Company {
+  id                    String                 @id @default(cuid())
+  code                  String                 @unique
+  name                  String
+  countryCode           String                 @default("MY")
+  baseCurrency          String                 @default("MYR")
+  sites                 Site[]
+  departments           Department[]
+  users                 UserAccess[]
+  roles                 Role[]
+  customers             Customer[]
+  vendors               Vendor[]
+  products              Product[]
+  salesOrders           Order[]
+  salesQuotes           SalesQuote[]
+  shipments             Shipment[]
+  purchaseOrders        PurchaseOrder[]
+  approvalPolicies      ApprovalPolicy[]
+  workCenters           WorkCenter[]
+  inventoryBalances     InventoryBalance[]
+  inventoryTransactions InventoryTransaction[]
+  workOrders            WorkOrder[]
+  invoices              SalesInvoice[]
+  taxCodes              TaxCode[]
+  accounts              Account[]
+  journalEntries        JournalEntry[]
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+}
+
+model Site {
+  id                    String                 @id @default(cuid())
+  companyId             String
+  company               Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  code                  String
+  name                  String
+  active                Boolean                @default(true)
+  userAccess            UserAccess[]
+  salesOrders           Order[]
+  salesQuotes           SalesQuote[]
+  shipments             Shipment[]
+  purchaseOrders        PurchaseOrder[]
+  workCenters           WorkCenter[]
+  inventoryBalances     InventoryBalance[]
+  inventoryTransactions InventoryTransaction[]
+  workOrders            WorkOrder[]
+  invoices              SalesInvoice[]
+  journalEntries        JournalEntry[]
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+
+  @@unique([companyId, code])
+  @@index([companyId, active])
+}
+
+model Department {
+  id               String           @id @default(cuid())
+  companyId        String
+  company          Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  code             String
+  name             String
+  userAccess       UserAccess[]
+  approvalPolicies ApprovalPolicy[]
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@unique([companyId, code])
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  displayName  String
+  passwordHash String
+  active       Boolean      @default(true)
+  access       UserAccess[]
+  sessions     Session[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+model Session {
   id        String   @id @default(cuid())
-  name      String
-  email     String   @unique
-  phone     String?
-  orders    Order[]
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+
+model Role {
+  id            String           @id @default(cuid())
+  companyId     String
+  company       Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name          String
+  description   String?
+  isSystem      Boolean          @default(false)
+  access        UserAccess[]
+  permissions   RolePermission[]
+  approvalSteps ApprovalStep[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@unique([companyId, name])
+}
+
+model RolePermission {
+  id        String           @id @default(cuid())
+  roleId    String
+  role      Role             @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  moduleKey String
+  action    PermissionAction
+
+  @@unique([roleId, moduleKey, action])
+}
+
+model UserAccess {
+  id           String      @id @default(cuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyId    String
+  company      Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  roleId       String
+  role         Role        @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  siteId       String?
+  site         Site?       @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  createdAt    DateTime    @default(now())
+
+  @@index([userId, companyId])
+  @@index([companyId, departmentId, siteId])
+}
+
+model ApprovalPolicy {
+  id           String         @id @default(cuid())
+  companyId    String
+  company      Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  departmentId String?
+  department   Department?    @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  documentType String
+  name         String
+  active       Boolean        @default(true)
+  steps        ApprovalStep[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@unique([companyId, documentType, name])
+  @@index([companyId, documentType, active])
+}
+
+model ApprovalStep {
+  id                String         @id @default(cuid())
+  policyId          String
+  policy            ApprovalPolicy @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  roleId            String
+  role              Role           @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  sequence          Int
+  minimumAmount     Decimal?       @db.Decimal(14, 2)
+  maximumAmount     Decimal?       @db.Decimal(14, 2)
+  requiredApprovals Int            @default(1)
+
+  @@unique([policyId, sequence])
+}
+
+model Customer {
+  id        String         @id @default(cuid())
+  companyId String
+  company   Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  code      String
+  name      String
+  email     String?
+  phone     String?
+  taxId     String?
+  active    Boolean        @default(true)
+  orders    Order[]
+  invoices  SalesInvoice[]
+  quotes    SalesQuote[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([companyId, code])
+  @@index([companyId, name])
+}
+
+model Vendor {
+  id               String          @id @default(cuid())
+  companyId        String
+  company          Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  code             String
+  name             String
+  email            String?
+  phone            String?
+  taxId            String?
+  paymentTermsDays Int             @default(30)
+  active           Boolean         @default(true)
+  purchaseOrders   PurchaseOrder[]
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@unique([companyId, code])
+  @@index([companyId, name])
 }
 
 model Product {
-  id          String      @id @default(cuid())
-  sku         String      @unique
-  name        String
-  price       Decimal     @db.Decimal(12, 2)
-  stock       Int         @default(0)
-  reorderLevel Int        @default(10)
-  orderItems  OrderItem[]
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  id             String                 @id @default(cuid())
+  companyId      String
+  company        Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sku            String
+  name           String
+  description    String?
+  unitOfMeasure  String                 @default("EA")
+  makeStrategy   MakeStrategy           @default(MAKE_TO_ORDER)
+  salesPrice     Decimal                @default(0) @db.Decimal(14, 2)
+  standardCost   Decimal                @default(0) @db.Decimal(14, 2)
+  reorderLevel   Int                    @default(0)
+  active         Boolean                @default(true)
+  orderItems     OrderItem[]
+  bomVersions    BillOfMaterial[]
+  componentOf    BomComponent[]         @relation("BomComponentProduct")
+  routings       Routing[]
+  quoteLines     SalesQuoteLine[]
+  shipmentLines  ShipmentLine[]
+  inventory      InventoryBalance[]
+  inventoryMoves InventoryTransaction[]
+  purchaseItems  PurchaseOrderLine[]
+  workOrders     WorkOrder[]
+  invoiceLines   SalesInvoiceLine[]
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  @@unique([companyId, sku])
+  @@index([companyId, name])
 }
 
 model Order {
-  id         String      @id @default(cuid())
-  number     String      @unique
+  id            String         @id @default(cuid())
+  companyId     String
+  company       Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  siteId        String
+  site          Site           @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  number        String
+  customerId    String
+  customer      Customer       @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  quoteId       String?
+  quote         SalesQuote?    @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  status        OrderStatus    @default(PENDING)
+  items         OrderItem[]
+  workOrders    WorkOrder[]
+  shipments     Shipment[]
+  invoices      SalesInvoice[]
+  total         Decimal        @db.Decimal(14, 2)
+  currency      String         @default("MYR")
+  requestedDate DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@unique([companyId, number])
+  @@index([companyId, siteId, status])
+  @@index([customerId, createdAt])
+}
+
+model SalesQuote {
+  id         String           @id @default(cuid())
+  companyId  String
+  company    Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  siteId     String
+  site       Site             @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  number     String
   customerId String
-  customer   Customer    @relation(fields: [customerId], references: [id])
-  status     OrderStatus @default(PENDING)
-  items      OrderItem[]
-  total      Decimal     @db.Decimal(12, 2)
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
+  customer   Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  status     QuoteStatus      @default(DRAFT)
+  currency   String           @default("MYR")
+  subtotal   Decimal          @db.Decimal(14, 2)
+  taxTotal   Decimal          @default(0) @db.Decimal(14, 2)
+  total      Decimal          @db.Decimal(14, 2)
+  validUntil DateTime?
+  lines      SalesQuoteLine[]
+  orders     Order[]
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  @@unique([companyId, number])
+  @@index([companyId, siteId, status])
+}
+
+model SalesQuoteLine {
+  id          String     @id @default(cuid())
+  quoteId     String
+  quote       SalesQuote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  productId   String?
+  product     Product?   @relation(fields: [productId], references: [id], onDelete: SetNull)
+  description String
+  quantity    Decimal    @db.Decimal(14, 4)
+  unitPrice   Decimal    @db.Decimal(14, 2)
+  lineTotal   Decimal    @db.Decimal(14, 2)
 }
 
 model OrderItem {
@@ -46,9 +313,334 @@ model OrderItem {
   orderId   String
   order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   productId String
-  product   Product @relation(fields: [productId], references: [id])
+  product   Product @relation(fields: [productId], references: [id], onDelete: Restrict)
   quantity  Int
-  unitPrice Decimal @db.Decimal(12, 2)
+  unitPrice Decimal @db.Decimal(14, 2)
+  lineTotal Decimal @db.Decimal(14, 2)
+}
+
+model BillOfMaterial {
+  id          String         @id @default(cuid())
+  productId   String
+  product     Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  revision    String
+  status      BomStatus      @default(DRAFT)
+  effectiveAt DateTime?
+  components  BomComponent[]
+  workOrders  WorkOrder[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([productId, revision])
+}
+
+model BomComponent {
+  id           String         @id @default(cuid())
+  bomId        String
+  bom          BillOfMaterial @relation(fields: [bomId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product        @relation("BomComponentProduct", fields: [productId], references: [id], onDelete: Restrict)
+  quantity     Decimal        @db.Decimal(14, 4)
+  scrapPercent Decimal        @default(0) @db.Decimal(6, 3)
+
+  @@unique([bomId, productId])
+}
+
+model Routing {
+  id         String             @id @default(cuid())
+  productId  String
+  product    Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  revision   String
+  active     Boolean            @default(false)
+  operations RoutingOperation[]
+  workOrders WorkOrder[]
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  @@unique([productId, revision])
+}
+
+model WorkCenter {
+  id         String               @id @default(cuid())
+  companyId  String
+  company    Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  siteId     String
+  site       Site                 @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  code       String
+  name       String
+  category   WorkCenterCategory   @default(GENERAL)
+  active     Boolean              @default(true)
+  operations RoutingOperation[]
+  workOrders WorkOrderOperation[]
+
+  @@unique([siteId, code])
+}
+
+model RoutingOperation {
+  id             String               @id @default(cuid())
+  routingId      String
+  routing        Routing              @relation(fields: [routingId], references: [id], onDelete: Cascade)
+  workCenterId   String
+  workCenter     WorkCenter           @relation(fields: [workCenterId], references: [id], onDelete: Restrict)
+  sequence       Int
+  name           String
+  setupMinutes   Int                  @default(0)
+  cycleMinutes   Decimal              @default(0) @db.Decimal(10, 3)
+  workOrderSteps WorkOrderOperation[]
+
+  @@unique([routingId, sequence])
+}
+
+model WorkOrder {
+  id                String               @id @default(cuid())
+  companyId         String
+  company           Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  siteId            String
+  site              Site                 @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  number            String
+  productId         String
+  product           Product              @relation(fields: [productId], references: [id], onDelete: Restrict)
+  salesOrderId      String?
+  salesOrder        Order?               @relation(fields: [salesOrderId], references: [id], onDelete: SetNull)
+  bomId             String?
+  bom               BillOfMaterial?      @relation(fields: [bomId], references: [id], onDelete: SetNull)
+  routingId         String?
+  routing           Routing?             @relation(fields: [routingId], references: [id], onDelete: SetNull)
+  quantityPlanned   Decimal              @db.Decimal(14, 4)
+  quantityCompleted Decimal              @default(0) @db.Decimal(14, 4)
+  status            WorkOrderStatus      @default(PLANNED)
+  dueDate           DateTime?
+  operations        WorkOrderOperation[]
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  @@unique([companyId, number])
+  @@index([companyId, siteId, status])
+}
+
+model WorkOrderOperation {
+  id                 String              @id @default(cuid())
+  workOrderId        String
+  workOrder          WorkOrder           @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  routingOperationId String?
+  routingOperation   RoutingOperation?   @relation(fields: [routingOperationId], references: [id], onDelete: SetNull)
+  sequence           Int
+  name               String
+  workCenterId       String
+  workCenter         WorkCenter          @relation(fields: [workCenterId], references: [id], onDelete: Restrict)
+  status             WorkOperationStatus @default(QUEUED)
+  plannedMinutes     Int                 @default(0)
+  actualMinutes      Int?
+  startedAt          DateTime?
+  completedAt        DateTime?
+
+  @@unique([workOrderId, sequence])
+}
+
+model InventoryBalance {
+  id               String   @id @default(cuid())
+  companyId        String
+  company          Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  siteId           String
+  site             Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  productId        String
+  product          Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantityOnHand   Decimal  @default(0) @db.Decimal(14, 4)
+  quantityReserved Decimal  @default(0) @db.Decimal(14, 4)
+  updatedAt        DateTime @updatedAt
+
+  @@unique([siteId, productId])
+  @@index([companyId, siteId])
+}
+
+model InventoryTransaction {
+  id        String                @id @default(cuid())
+  companyId String
+  company   Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  siteId    String
+  site      Site                  @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  productId String
+  product   Product               @relation(fields: [productId], references: [id], onDelete: Restrict)
+  type      InventoryMovementType
+  quantity  Decimal               @db.Decimal(14, 4)
+  reference String?
+  reason    String?
+  createdAt DateTime              @default(now())
+
+  @@index([companyId, siteId, productId, createdAt])
+}
+
+model Shipment {
+  id             String         @id @default(cuid())
+  companyId      String
+  company        Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  siteId         String
+  site           Site           @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  salesOrderId   String
+  salesOrder     Order          @relation(fields: [salesOrderId], references: [id], onDelete: Restrict)
+  number         String
+  status         ShipmentStatus @default(DRAFT)
+  carrier        String?
+  trackingNumber String?
+  shippedAt      DateTime?
+  lines          ShipmentLine[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@unique([companyId, number])
+  @@index([companyId, siteId, status])
+}
+
+model ShipmentLine {
+  id         String   @id @default(cuid())
+  shipmentId String
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  quantity   Decimal  @db.Decimal(14, 4)
+}
+
+model PurchaseOrder {
+  id         String              @id @default(cuid())
+  companyId  String
+  company    Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  siteId     String
+  site       Site                @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  number     String
+  vendorId   String
+  vendor     Vendor              @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  status     PurchaseOrderStatus @default(DRAFT)
+  currency   String              @default("MYR")
+  total      Decimal             @db.Decimal(14, 2)
+  expectedAt DateTime?
+  lines      PurchaseOrderLine[]
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+
+  @@unique([companyId, number])
+  @@index([companyId, siteId, status])
+}
+
+model PurchaseOrderLine {
+  id              String        @id @default(cuid())
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  productId       String
+  product         Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  quantity        Decimal       @db.Decimal(14, 4)
+  unitCost        Decimal       @db.Decimal(14, 2)
+  lineTotal       Decimal       @db.Decimal(14, 2)
+}
+
+model TaxCode {
+  id          String   @id @default(cuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  code        String
+  name        String
+  taxType     String
+  ratePercent Decimal  @db.Decimal(7, 4)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([companyId, code])
+}
+
+model SalesInvoice {
+  id           String             @id @default(cuid())
+  companyId    String
+  company      Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  siteId       String
+  site         Site               @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  number       String
+  customerId   String
+  customer     Customer           @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  salesOrderId String?
+  salesOrder   Order?             @relation(fields: [salesOrderId], references: [id], onDelete: SetNull)
+  status       InvoiceStatus      @default(DRAFT)
+  currency     String             @default("MYR")
+  subtotal     Decimal            @db.Decimal(14, 2)
+  taxTotal     Decimal            @default(0) @db.Decimal(14, 2)
+  total        Decimal            @db.Decimal(14, 2)
+  issuedAt     DateTime?
+  dueAt        DateTime?
+  lines        SalesInvoiceLine[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@unique([companyId, number])
+  @@index([companyId, siteId, status])
+}
+
+model SalesInvoiceLine {
+  id          String       @id @default(cuid())
+  invoiceId   String
+  invoice     SalesInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  productId   String?
+  product     Product?     @relation(fields: [productId], references: [id], onDelete: SetNull)
+  description String
+  quantity    Decimal      @db.Decimal(14, 4)
+  unitPrice   Decimal      @db.Decimal(14, 2)
+  taxRate     Decimal      @default(0) @db.Decimal(7, 4)
+  lineTotal   Decimal      @db.Decimal(14, 2)
+}
+
+model Account {
+  id           String        @id @default(cuid())
+  companyId    String
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  code         String
+  name         String
+  accountType  AccountType
+  active       Boolean       @default(true)
+  journalLines JournalLine[]
+
+  @@unique([companyId, code])
+}
+
+model JournalEntry {
+  id          String        @id @default(cuid())
+  companyId   String
+  company     Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  siteId      String?
+  site        Site?         @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  number      String
+  description String
+  status      JournalStatus @default(DRAFT)
+  entryDate   DateTime
+  lines       JournalLine[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@unique([companyId, number])
+  @@index([companyId, entryDate, status])
+}
+
+model JournalLine {
+  id             String       @id @default(cuid())
+  journalEntryId String
+  journalEntry   JournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  accountId      String
+  account        Account      @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  description    String?
+  debit          Decimal      @default(0) @db.Decimal(14, 2)
+  credit         Decimal      @default(0) @db.Decimal(14, 2)
+}
+
+enum PermissionAction {
+  VIEW
+  CREATE
+  EDIT
+  DELETE
+  APPROVE
+  MANAGE_MASTER_DATA
+}
+
+enum MakeStrategy {
+  MAKE_TO_STOCK
+  MAKE_TO_ORDER
+  ENGINEER_TO_ORDER
 }
 
 enum OrderStatus {
@@ -57,4 +649,96 @@ enum OrderStatus {
   SHIPPED
   DELIVERED
   CANCELLED
+}
+
+enum QuoteStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CONVERTED
+}
+
+enum BomStatus {
+  DRAFT
+  ACTIVE
+  OBSOLETE
+}
+
+enum WorkCenterCategory {
+  CNC
+  SHEET_METAL
+  AUTOMATION
+  ASSEMBLY
+  GENERAL
+}
+
+enum WorkOrderStatus {
+  PLANNED
+  RELEASED
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum WorkOperationStatus {
+  QUEUED
+  READY
+  IN_PROGRESS
+  BLOCKED
+  COMPLETED
+  SKIPPED
+}
+
+enum InventoryMovementType {
+  RECEIPT
+  ISSUE
+  TRANSFER_IN
+  TRANSFER_OUT
+  ADJUSTMENT
+  PRODUCTION
+  SHIPMENT
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  SENT
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  VOID
+  OVERDUE
+}
+
+enum ShipmentStatus {
+  DRAFT
+  READY
+  SHIPPED
+  DELIVERED
+  VOID
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+enum JournalStatus {
+  DRAFT
+  POSTED
+  VOID
 }
